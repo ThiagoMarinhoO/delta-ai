@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use OpenAI\Laravel\Facades\OpenAI;
 use Illuminate\Http\StreamedEvent;
+use Illuminate\Support\Facades\Log;
 
 class ChatController extends Controller
 {
@@ -137,7 +138,7 @@ class ChatController extends Controller
 
             // Prepare messages for OpenAI
             $openAIMessages = collect($messages)
-                ->map(fn ($message) => [
+                ->map(fn($message) => [
                     'role' => $message['type'] === 'prompt' ? 'user' : 'assistant',
                     'content' => $message['content'],
                 ])
@@ -184,12 +185,12 @@ class ChatController extends Controller
                 ]);
 
                 // Generate title if this is a new chat with "Untitled" title
-                \Log::info('Checking if should generate title', ['chat_title' => $chat->title]);
+                Log::info('Checking if should generate title', ['chat_title' => $chat->title]);
                 if ($chat->title === 'Untitled') {
-                    \Log::info('Generating title in background for chat', ['chat_id' => $chat->id]);
+                    Log::info('Generating title in background for chat', ['chat_id' => $chat->id]);
                     $this->generateTitleInBackground($chat);
                 } else {
-                    \Log::info('Not generating title', ['current_title' => $chat->title]);
+                    Log::info('Not generating title', ['current_title' => $chat->title]);
                 }
             }
         }, 200, [
@@ -206,7 +207,7 @@ class ChatController extends Controller
             ->first();
 
         if ($firstPrompt) {
-            return substr($firstPrompt['content'], 0, 50).'...';
+            return substr($firstPrompt['content'], 0, 50) . '...';
         }
 
         return 'New Chat';
@@ -216,7 +217,7 @@ class ChatController extends Controller
     {
         $this->authorize('view', $chat);
 
-        \Log::info('Title stream requested for chat', ['chat_id' => $chat->id, 'title' => $chat->title]);
+        Log::info('Title stream requested for chat', ['chat_id' => $chat->id, 'title' => $chat->title]);
 
         return response()->eventStream(function () use ($chat) {
             // If title is already set and not "Untitled", send it immediately
@@ -295,13 +296,43 @@ class ChatController extends Controller
             // Update the chat title
             $chat->update(['title' => $generatedTitle]);
 
-            \Log::info('Generated title for chat', ['chat_id' => $chat->id, 'title' => $generatedTitle]);
-
+            Log::info('Generated title for chat', ['chat_id' => $chat->id, 'title' => $generatedTitle]);
         } catch (\Exception $e) {
             // Fallback title on error
             $fallbackTitle = substr($firstMessage->content, 0, 47) . '...';
             $chat->update(['title' => $fallbackTitle]);
-            \Log::error('Error generating title, using fallback', ['error' => $e->getMessage()]);
+            Log::error('Error generating title, using fallback', ['error' => $e->getMessage()]);
         }
+    }
+
+
+    // API
+    public function apiStream(Request $request)
+    {
+        return response()->stream(function () use ($request) {
+            try {
+                $chunks = [
+                    'This is a test response from the API.',
+                    ' Here is some more data being streamed.',
+                    ' And finally, this is the end of the response.'
+                ];
+
+                foreach ($chunks as $chunk) {
+                    echo $chunk;
+                    ob_flush();
+                    flush();
+                    sleep(1);
+                };
+            } catch (\Exception $e) {
+                $fullResponse = 'Error: Unable to generate response.';
+                echo $fullResponse;
+                ob_flush();
+                flush();
+            }
+        }, 200, [
+            'Cache-Control' => 'no-cache',
+            'Content-Type' => 'text/event-stream',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 }
