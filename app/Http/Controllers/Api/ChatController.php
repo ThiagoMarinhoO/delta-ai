@@ -11,27 +11,6 @@ use OpenAI;
 
 class ChatController extends Controller
 {
-    public function index()
-    {
-        if (! Auth::check()) {
-            return response()->json([]);
-        }
-
-        $chats = Auth::user()->chats()
-            ->latest()
-            ->get()
-            ->map(function ($chat) {
-                return [
-                    'id' => $chat->id,
-                    'title' => $chat->title ?? 'Untitled Chat',
-                    'created_at' => $chat->created_at,
-                    'updated_at' => $chat->updated_at,
-                ];
-            });
-
-        return response()->json($chats);
-    }
-
     // public function stream(Request $request)
     // {
     //     return response()->stream(function () use ($request) {
@@ -102,7 +81,6 @@ class ChatController extends Controller
             $messages = array_merge($messages, $request->input('message', []));
 
             Log::info('Received messages for streaming', ['messages' => $messages]);
-            // die();
 
             /**
              *  DEPRECATED

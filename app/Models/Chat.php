@@ -26,4 +26,9 @@ class Chat extends Model
     {
         return $this->hasMany(Message::class);
     }
+
+    public function assistant(): BelongsTo
+    {
+        return $this->belongsTo(Assistant::class);
+    }
 }
